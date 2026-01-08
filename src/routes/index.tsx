@@ -1,118 +1,209 @@
 import { createFileRoute } from '@tanstack/react-router'
-import {
-  Zap,
-  Server,
-  Route as RouteIcon,
-  Shield,
-  Waves,
-  Sparkles,
-} from 'lucide-react'
+import { createQueueAction, getDoctorsAction } from '../server/actions'
 
-export const Route = createFileRoute('/')({ component: App })
+import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useServerFn } from '@tanstack/react-start'
 
-function App() {
-  const features = [
-    {
-      icon: <Zap className="w-12 h-12 text-cyan-400" />,
-      title: 'Powerful Server Functions',
-      description:
-        'Write server-side code that seamlessly integrates with your client components. Type-safe, secure, and simple.',
+export const Route = createFileRoute('/')({
+  component: Home,
+  loader: async () => {
+    return {
+      doctors: await getDoctorsAction(),
+    }
+  },
+})
+
+function Home() {
+  const { doctors } = Route.useLoaderData()
+  const createQueue = useServerFn(createQueueAction)
+
+  const [formData, setFormData] = useState({
+    name: '',
+    phone: '',
+    doctorId: '',
+  })
+
+  const [result, setResult] = useState<{
+    queueNumber: number
+    doctorName: string
+    patientName: string
+  } | null>(null)
+
+  const mutation = useMutation({
+    mutationFn: async () => {
+      if (!formData.doctorId) throw new Error('Pilih dokter')
+      return await createQueue({
+        data: {
+          patientName: formData.name,
+          patientPhone: formData.phone,
+          doctorId: Number(formData.doctorId),
+        },
+      })
     },
-    {
-      icon: <Server className="w-12 h-12 text-cyan-400" />,
-      title: 'Flexible Server Side Rendering',
-      description:
-        'Full-document SSR, streaming, and progressive enhancement out of the box. Control exactly what renders where.',
+    onSuccess: (data) => {
+      setResult({
+        queueNumber: data.queue.queueNumber,
+        doctorName: data.doctor?.name || '',
+        patientName: formData.name,
+      })
     },
-    {
-      icon: <RouteIcon className="w-12 h-12 text-cyan-400" />,
-      title: 'API Routes',
-      description:
-        'Build type-safe API endpoints alongside your application. No separate backend needed.',
+    onError: (error) => {
+      alert('Gagal mengambil antrian: ' + error)
     },
-    {
-      icon: <Shield className="w-12 h-12 text-cyan-400" />,
-      title: 'Strongly Typed Everything',
-      description:
-        'End-to-end type safety from server to client. Catch errors before they reach production.',
-    },
-    {
-      icon: <Waves className="w-12 h-12 text-cyan-400" />,
-      title: 'Full Streaming Support',
-      description:
-        'Stream data from server to client progressively. Perfect for AI applications and real-time updates.',
-    },
-    {
-      icon: <Sparkles className="w-12 h-12 text-cyan-400" />,
-      title: 'Next Generation Ready',
-      description:
-        'Built from the ground up for modern web applications. Deploy anywhere JavaScript runs.',
-    },
-  ]
+  })
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900">
-      <section className="relative py-20 px-6 text-center overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/10 via-blue-500/10 to-purple-500/10"></div>
-        <div className="relative max-w-5xl mx-auto">
-          <div className="flex items-center justify-center gap-6 mb-6">
-            <img
-              src="/tanstack-circle-logo.png"
-              alt="TanStack Logo"
-              className="w-24 h-24 md:w-32 md:h-32"
-            />
-            <h1 className="text-6xl md:text-7xl font-black text-white [letter-spacing:-0.08em]">
-              <span className="text-gray-300">TANSTACK</span>{' '}
-              <span className="bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">
-                START
-              </span>
-            </h1>
-          </div>
-          <p className="text-2xl md:text-3xl text-gray-300 mb-4 font-light">
-            The framework for next generation AI applications
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="w-full max-w-md space-y-8">
+        <div className="text-center">
+          <h1 className="text-3xl font-extrabold text-gray-900 dark:text-white">
+            Antrian Klinik
+          </h1>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+            Ambil nomor antrian anda sekarang
           </p>
-          <p className="text-lg text-gray-400 max-w-3xl mx-auto mb-8">
-            Full-stack framework powered by TanStack Router for React and Solid.
-            Build modern applications with server functions, streaming, and type
-            safety.
-          </p>
-          <div className="flex flex-col items-center gap-4">
-            <a
-              href="https://tanstack.com/start"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-8 py-3 bg-cyan-500 hover:bg-cyan-600 text-white font-semibold rounded-lg transition-colors shadow-lg shadow-cyan-500/50"
-            >
-              Documentation
-            </a>
-            <p className="text-gray-400 text-sm mt-2">
-              Begin your TanStack Start journey by editing{' '}
-              <code className="px-2 py-1 bg-slate-700 rounded text-cyan-400">
-                /src/routes/index.tsx
-              </code>
-            </p>
-          </div>
         </div>
-      </section>
 
-      <section className="py-16 px-6 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {features.map((feature, index) => (
-            <div
-              key={index}
-              className="bg-slate-800/50 backdrop-blur-sm border border-slate-700 rounded-xl p-6 hover:border-cyan-500/50 transition-all duration-300 hover:shadow-lg hover:shadow-cyan-500/10"
+        {!result ? (
+          <div className="bg-white dark:bg-gray-800 py-8 px-4 shadow sm:rounded-lg sm:px-10">
+            <form
+              className="space-y-6"
+              onSubmit={(e) => {
+                e.preventDefault()
+                mutation.mutate()
+              }}
             >
-              <div className="mb-4">{feature.icon}</div>
-              <h3 className="text-xl font-semibold text-white mb-3">
-                {feature.title}
-              </h3>
-              <p className="text-gray-400 leading-relaxed">
-                {feature.description}
-              </p>
+              <div>
+                <label
+                  htmlFor="name"
+                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                >
+                  Nama Pasien
+                </label>
+                <div className="mt-1">
+                  <input
+                    id="name"
+                    name="name"
+                    type="text"
+                    required
+                    value={formData.name}
+                    onChange={(e) =>
+                      setFormData({ ...formData, name: e.target.value })
+                    }
+                    className="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm dark:bg-gray-700 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="phone"
+                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                >
+                  Nomor Telepon
+                </label>
+                <div className="mt-1">
+                  <input
+                    id="phone"
+                    name="phone"
+                    type="tel"
+                    required
+                    value={formData.phone}
+                    onChange={(e) =>
+                      setFormData({ ...formData, phone: e.target.value })
+                    }
+                    className="appearance-none block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm dark:bg-gray-700 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="doctor"
+                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                >
+                  Pilih Dokter
+                </label>
+                <div className="mt-1">
+                  <select
+                    id="doctor"
+                    name="doctor"
+                    required
+                    value={formData.doctorId}
+                    onChange={(e) =>
+                      setFormData({ ...formData, doctorId: e.target.value })
+                    }
+                    className="block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm dark:text-white"
+                  >
+                    <option value="">-- Pilih Dokter --</option>
+                    {Array.isArray(doctors) && doctors.map((doc) => (
+                      <option key={doc.id} value={doc.id}>
+                        {doc.name} ({doc.specialty})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <button
+                  type="submit"
+                  disabled={mutation.isPending}
+                  className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
+                >
+                  {mutation.isPending ? 'Memproses...' : 'Ambil Antrian'}
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : (
+          <div className="bg-white dark:bg-gray-800 py-8 px-4 shadow sm:rounded-lg sm:px-10 text-center animate-fade-in">
+            <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
+              Nomor Antrian Anda
+            </h2>
+            <div className="text-6xl font-extrabold text-indigo-600 mb-4">
+              {String(result.queueNumber).padStart(3, '0')}
             </div>
-          ))}
+            <p className="text-gray-600 dark:text-gray-300 mb-2">
+              Pasien: {result.patientName}
+            </p>
+            <p className="text-gray-600 dark:text-gray-300 mb-6">
+              Dokter: {result.doctorName}
+            </p>
+            <button
+              onClick={() => {
+                setResult(null)
+                setFormData({ name: '', phone: '', doctorId: '' })
+              }}
+              className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-indigo-700 bg-indigo-100 hover:bg-indigo-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+            >
+              Ambil Antrian Baru
+            </button>
+          </div>
+        )}
+        <div className="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700">
+          <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4 text-center">
+            Lihat Antrian Dokter
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {Array.isArray(doctors) && doctors.map((doc) => (
+              <a
+                key={doc.id}
+                href={`/doctor/${doc.id}`}
+                className="block p-4 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-indigo-500 hover:shadow-md transition-all text-center"
+              >
+                <div className="font-semibold text-gray-900 dark:text-white">
+                  {doc.name}
+                </div>
+                <div className="text-sm text-gray-500 dark:text-gray-400">
+                  {doc.specialty}
+                </div>
+              </a>
+            ))}
+          </div>
         </div>
-      </section>
+      </div>
     </div>
   )
 }
